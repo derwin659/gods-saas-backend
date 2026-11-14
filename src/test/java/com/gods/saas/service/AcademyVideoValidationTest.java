@@ -12,9 +12,19 @@ class AcademyVideoValidationTest {
    assertThrows(IllegalArgumentException.class, () -> storage().uploadAcademyVideo("lesson",new MockMultipartFile("video","empty.mp4","video/mp4",new byte[0])));
    assertThrows(IllegalArgumentException.class, () -> storage().uploadAcademyVideo("lesson",new MockMultipartFile("video","fake.mp4","video/mp4","not a video".getBytes())));
  }
- @Test void rejectsVideosAboveExistingLimit() {
-   var file=mock(MultipartFile.class);when(file.isEmpty()).thenReturn(false);when(file.getSize()).thenReturn(36L*1024*1024);
+ @Test void rejectsVideosAboveAcademyLimit() {
+   var file=mock(MultipartFile.class);when(file.isEmpty()).thenReturn(false);when(file.getSize()).thenReturn(150L*1024*1024+1);
    assertThrows(IllegalArgumentException.class, () -> storage().uploadAcademyVideo("lesson",file));
+ }
+ @Test void academyAcceptsLargeSizesBeforeCheckingVideoContent() throws Exception {
+   for (long size : new long[]{96L*1024*1024, 114L*1024*1024, 150L*1024*1024}) {
+     var file=mock(MultipartFile.class);
+     when(file.isEmpty()).thenReturn(false); when(file.getSize()).thenReturn(size);
+     when(file.getContentType()).thenReturn("video/mp4"); when(file.getOriginalFilename()).thenReturn("tutorial.mp4");
+     when(file.getInputStream()).thenReturn(new java.io.ByteArrayInputStream(new byte[16]));
+     var error=assertThrows(IllegalArgumentException.class, () -> storage().uploadAcademyVideo("lesson",file));
+     assertTrue(error.getMessage().contains("video válido"), error.getMessage());
+   }
  }
  @Test void onlyMp4IsAcceptedForCrossPlatformPlayback() {
    assertThrows(IllegalArgumentException.class, () -> storage().uploadAcademyVideo("lesson",new MockMultipartFile("video","demo.webm","video/webm",new byte[]{0x1A,0x45,(byte)0xDF,(byte)0xA3})));

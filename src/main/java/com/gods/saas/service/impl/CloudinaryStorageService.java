@@ -18,6 +18,7 @@ import java.util.UUID;
 public class CloudinaryStorageService {
 
     private static final long MAX_FILE_SIZE_BYTES = 5L * 1024L * 1024L;
+    private static final long MAX_ACADEMY_VIDEO_SIZE_BYTES = 150L * 1024L * 1024L;
     private static final long MAX_VIDEO_SIZE_BYTES = 35L * 1024L * 1024L;
     private static final Set<String> ALLOWED_VIDEO_TYPES = Set.of("video/mp4", "video/quicktime", "video/webm");
 
@@ -248,9 +249,9 @@ public class CloudinaryStorageService {
         }
     }
     public UploadResult uploadAcademyVideo(String lessonId, MultipartFile file) {
-        validateVideo(file);
+        validateVideo(file, MAX_ACADEMY_VIDEO_SIZE_BYTES, "El video de Academy no debe pesar más de 150 MB");
         if (!"video/mp4".equals(normalizedContentType(file))) {
-            throw new IllegalArgumentException("Academy requiere MP4 (máximo 35 MB)");
+            throw new IllegalArgumentException("Academy requiere MP4 (máximo 150 MB)");
         }
         try {
             Map<?, ?> result = cloudinary.uploader().uploadLarge(file.getBytes(), ObjectUtils.asMap(
@@ -375,7 +376,11 @@ public class CloudinaryStorageService {
         return normalized.isBlank() ? fallback : normalized.substring(0, Math.min(normalized.length(), 80));
     }
     private void validateVideo(MultipartFile file) {
-        validateBasicFile(file, MAX_VIDEO_SIZE_BYTES, "El video es obligatorio", "El video no debe pesar más de 35 MB");
+        validateVideo(file, MAX_VIDEO_SIZE_BYTES, "El video no debe pesar más de 35 MB");
+    }
+
+    private void validateVideo(MultipartFile file, long maxBytes, String sizeMessage) {
+        validateBasicFile(file, maxBytes, "El video es obligatorio", sizeMessage);
         String contentType = normalizedContentType(file);
         if (!ALLOWED_VIDEO_TYPES.contains(contentType)) {
             throw new IllegalArgumentException("Formato no permitido. Usa MP4, MOV o WEBM");

@@ -6,7 +6,7 @@ Después de desplegar esta versión, entrar con SUPER_ADMIN y abrir GODS Academy
 
 1. Elegir una lección o pulsar Nueva lección.
 2. Completar título, funcionalidad, resumen, pasos y roles destinatarios. El permiso seleccionado solo limita a administradores; el servidor comprueba el permiso real de su sesión.
-3. Seleccionar un MP4 de hasta 35 MB (preferible H.264, con subtítulos integrados). La subida guarda los datos y el video como borrador.
+3. Seleccionar un MP4 de hasta 150 MB (preferible H.264, con subtítulos integrados). La subida guarda los datos y el video como borrador.
 4. Esperar la confirmación de Cloudinary y revisar el video en la vista previa.
 5. Pulsar Publicar. También se pueden publicar guías sin video.
 6. En web o móvil, abrir Academy o pulsar Actualizar contenido.
@@ -28,7 +28,7 @@ Las futuras lecciones y videos no necesitan una nueva compilación de la app. Lo
 
 Se reutilizan cloudinary.cloud-name, cloudinary.api-key y cloudinary.api-secret existentes. No agregar claves al frontend.
 Carpeta: super-gods/academy/videos. Cada subida crea un recurso único: no sobrescribe el video que ya ven los usuarios.
-Límite: 35 MB MP4. El backend valida tamaño, tipo, extensión y cabecera antes de subir. El límite multipart existente de 40 MB no cambia.
+Límite: 150 MB MP4. El backend valida tamaño, tipo, extensión y cabecera antes de subir. El límite multipart es 150 MB por archivo y 155 MB por solicitud.
 Los videos se entregan por URL HTTPS de Cloudinary; no son archivos con acceso firmado por usuario. Los tutoriales deben contener datos ficticios y contenido de formación, no información privada.
 Los videos anteriores se conservan al reemplazar o retirar una lección. No eliminarlos mientras estén referenciados por draft_json o published_json. No hay limpieza automática de revisiones antiguas. Las nuevas subidas se eliminan si se confirma rollback de su transacción; si la subida pierde conexión antes de confirmar, revisar Cloudinary y la lección antes de reintentar.
 La publicación controla qué lecciones muestra Academy; no invalida enlaces de videos previamente compartidos ni retira una lección ya abierta sin actualizar.
@@ -45,3 +45,13 @@ Cada edición usa control de versión; si otra sesión cambió la lección, actu
 ## Estado de entrega
 
 Preparado en código; no se aplicó la migración en producción ni se hizo una subida real a Cloudinary durante esta implementación. Validar el despliegue antes de anunciar el panel disponible.
+## Aumento de tamaño — 14 de noviembre de 2026
+
+Academy admite MP4 de hasta 150 MB. La vitrina conserva su límite de 35 MB.
+Publicar backend y web para aplicar el cambio. Revisar que las variables
+SPRING_SERVLET_MULTIPART_MAX_FILE_SIZE y SPRING_SERVLET_MULTIPART_MAX_REQUEST_SIZE
+no mantengan el límite anterior: usar 150MB y 155MB respectivamente.
+Si existe proxy de entrada, permitir solicitudes de al menos 155 MB
+(por ejemplo, client_max_body_size 155m en Nginx) y verificar sus tiempos de espera.
+Verificar también el límite de video de la cuenta Cloudinary.
+No se modificó infraestructura productiva ni se realizó una subida real en esta entrega.

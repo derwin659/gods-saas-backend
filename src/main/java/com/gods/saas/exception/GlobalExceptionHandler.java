@@ -60,7 +60,7 @@ public class GlobalExceptionHandler {
     public ResponseEntity<?> handleMaxUploadSize(MaxUploadSizeExceededException ex) {
         return ResponseEntity.status(HttpStatus.PAYLOAD_TOO_LARGE).body(Map.of(
                 "code", "FILE_TOO_LARGE",
-                "message", "El archivo es demasiado pesado. Usa una foto de hasta 5 MB o un video de hasta 35 MB.",
+                "message", "El archivo es demasiado pesado. Academy admite videos de hasta 150 MB; la vitrina admite videos de hasta 35 MB y las fotos hasta 5 MB.",
                 "timestamp", LocalDateTime.now()
         ));
     }
