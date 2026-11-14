@@ -97,6 +97,27 @@ public class AcademyService {
    // Keep prior published assets so draft uploads cannot break the live lesson.
    return save(row);
  }
+ public record DirectVideo(long version,String platform,String publicId,long timestamp,String signature) {}
+ public CloudinaryStorageService.AcademyUploadTicket prepareVideo(String id,long version,String platform) {
+   if(!Set.of("web","mobile").contains(platform)) throw bad("Plataforma de video no válida");
+   require(id,version);
+   return storage.academyVideoTicket(id,version,platform);
+ }
+ @Transactional public AdminLesson completeVideo(String id,DirectVideo input) {
+   if(input==null || input.platform()==null || !Set.of("web","mobile").contains(input.platform())) throw bad("Plataforma de video no válida");
+   storage.verifyAcademyVideoTicket(id,input.version(),input.platform(),input.publicId(),input.timestamp(),input.signature());
+   var row=repository.findById(id).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,"Lección no encontrada"));
+   var previous=decode(row.getDraftJson());
+   var existing=previous.videos().get(input.platform());
+   // A lost confirmation response may be retried without creating another revision.
+   if(existing!=null && existing.publicId().equals(input.publicId())) return adminView(row);
+   if(!Objects.equals(row.getVersion(),input.version())) throw new ResponseStatusException(HttpStatus.CONFLICT,"La lección cambió en otra sesión. Recarga antes de guardar");
+   var upload=storage.confirmAcademyVideo(input.publicId());
+   var videos=new HashMap<>(previous.videos());
+   videos.put(input.platform(),new Video(upload.getSecureUrl(),upload.getPublicId()));
+   row.setDraftJson(encode(new Content(id,previous.title(),previous.category(),previous.roles(),previous.permission(),previous.minutes(),previous.summary(),previous.steps(),previous.videoUrl(),previous.videoPublicId(),previous.captionUrl(),previous.sortOrder(),previous.moduleId(),previous.platform(),previous.initialRoute(),videos)));
+   return save(row);
+ }
  @Transactional public AdminLesson publish(String id,long version) {
    var row=require(id,version);row.setPublishedJson(row.getDraftJson());return save(row);
  }

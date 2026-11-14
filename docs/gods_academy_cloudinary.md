@@ -55,3 +55,26 @@ Si existe proxy de entrada, permitir solicitudes de al menos 155 MB
 (por ejemplo, client_max_body_size 155m en Nginx) y verificar sus tiempos de espera.
 Verificar también el límite de video de la cuenta Cloudinary.
 No se modificó infraestructura productiva ni se realizó una subida real en esta entrega.
+
+## Subida directa por bloques — 14 de noviembre de 2026
+
+La web solicita autorización temporal en POST /api/super-admin/academy/{id}/video/prepare.
+Solo SUPER_ADMIN puede obtenerla; liga lección, versión y plataforma. La clave secreta
+no sale del backend. El navegador envía directamente a Cloudinary bloques de 6 MiB
+con el mismo identificador y Content-Range; cada bloque admite tres intentos
+y tres minutos por intento. No se reintentan rechazos permanentes del proveedor.
+No hay recuperación después de cerrar o recargar la página.
+
+POST /api/super-admin/academy/{id}/video/complete comprueba firma y vigencia
+(hasta una hora), consulta el recurso real en Cloudinary y valida MP4 y 150 MB.
+El cliente no decide la URL que se guarda. La confirmación es idempotente para
+la misma carga y conserva el control de versión y el video publicado anterior.
+La carga guarda borrador; Publicar sigue siendo una acción explícita.
+
+Desplegar primero backend y después web. No hay migración SQL. La ruta multipart
+anterior se conserva para compatibilidad. Confirmar acceso CORS/CSP desde el
+dominio real a https://api.cloudinary.com y los límites del plan Cloudinary.
+Las cargas abandonadas o que pierdan la confirmación pueden dejar recursos huérfanos;
+revisar Cloudinary y referencias antes de borrar o volver a subir.
+Pruebas locales con solicitudes simuladas; no se desplegó ni se realizó una subida real.
+Referencia: https://cloudinary.com/documentation/upload_images#chunked_asset_upload

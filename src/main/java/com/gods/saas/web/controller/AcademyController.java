@@ -27,6 +27,14 @@ public class AcademyController {
  @PostMapping(value="/api/super-admin/academy/{id}/video",consumes="multipart/form-data") @PreAuthorize("hasRole('SUPER_ADMIN')")
  public AcademyService.AdminLesson upload(@PathVariable String id,@RequestParam long version,@RequestPart("video") MultipartFile video,@RequestParam(defaultValue="both") String platform) { requireSuperAdmin(); return service.upload(id,version,video,platform); }
  public AcademyService.AdminLesson upload(String id,long version,MultipartFile video) { requireSuperAdmin(); return service.upload(id,version,video); }
+ @PostMapping("/api/super-admin/academy/{id}/video/prepare") @PreAuthorize("hasRole('SUPER_ADMIN')")
+ public com.gods.saas.service.impl.CloudinaryStorageService.AcademyUploadTicket prepareVideo(@PathVariable String id,@RequestBody AcademyService.DirectVideo input) {
+   requireSuperAdmin(); return service.prepareVideo(id,input.version(),input.platform());
+ }
+ @PostMapping("/api/super-admin/academy/{id}/video/complete") @PreAuthorize("hasRole('SUPER_ADMIN')")
+ public AcademyService.AdminLesson completeVideo(@PathVariable String id,@RequestBody AcademyService.DirectVideo input) {
+   requireSuperAdmin(); return service.completeVideo(id,input);
+ }
  @PostMapping("/api/super-admin/academy/{id}/publish") @PreAuthorize("hasRole('SUPER_ADMIN')")
  public AcademyService.AdminLesson publish(@PathVariable String id,@RequestBody AcademyService.Revision input) { requireSuperAdmin(); return service.publish(id,input.version()); }
  @PostMapping("/api/super-admin/academy/{id}/unpublish") @PreAuthorize("hasRole('SUPER_ADMIN')")

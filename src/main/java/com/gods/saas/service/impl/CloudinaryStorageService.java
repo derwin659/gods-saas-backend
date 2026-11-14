@@ -270,6 +270,46 @@ public class CloudinaryStorageService {
         }
     }
 
+    public record AcademyUploadTicket(String url, String apiKey, Map<String, Object> params, String signature) {}
+
+    private Map<String, Object> academyUploadParams(String publicId, long timestamp) {
+        return ObjectUtils.asMap("public_id", publicId, "timestamp", timestamp, "overwrite", false);
+    }
+
+    public AcademyUploadTicket academyVideoTicket(String lessonId, long version, String platform) {
+        String publicId = "super-gods/academy/videos/" + lessonId + "_" + platform + "_" + version + "_" + UUID.randomUUID();
+        var params = academyUploadParams(publicId, java.time.Instant.now().getEpochSecond());
+        return new AcademyUploadTicket("https://api.cloudinary.com/v1_1/" + cloudinary.config.cloudName + "/video/upload",
+                cloudinary.config.apiKey, params, cloudinary.apiSignRequest(params, cloudinary.config.apiSecret));
+    }
+
+    public void verifyAcademyVideoTicket(String lessonId, long version, String platform, String publicId, long timestamp, String signature) {
+        long age = java.time.Instant.now().getEpochSecond() - timestamp;
+        String prefix = "super-gods/academy/videos/" + lessonId + "_" + platform + "_" + version + "_";
+        if (publicId == null || !publicId.startsWith(prefix) || age < -60 || age > 3600 || signature == null) {
+            throw new IllegalArgumentException("La autorización del video venció o no corresponde a esta lección. Vuelve a seleccionar el video.");
+        }
+        String expected = cloudinary.apiSignRequest(academyUploadParams(publicId, timestamp), cloudinary.config.apiSecret);
+        if (!java.security.MessageDigest.isEqual(expected.getBytes(java.nio.charset.StandardCharsets.UTF_8), signature.getBytes(java.nio.charset.StandardCharsets.UTF_8))) {
+            throw new IllegalArgumentException("La autorización del video no es válida.");
+        }
+    }
+
+    public UploadResult confirmAcademyVideo(String publicId) {
+        try {
+            Map<?, ?> asset = cloudinary.api().resource(publicId, ObjectUtils.asMap("resource_type", "video", "type", "upload"));
+            Object rawBytes = asset.get("bytes");
+            if (!(rawBytes instanceof Number bytes) || bytes.longValue() <= 0 || bytes.longValue() > MAX_ACADEMY_VIDEO_SIZE_BYTES
+                    || !"mp4".equals(asset.get("format")) || !publicId.equals(asset.get("public_id"))) {
+                throw new IllegalArgumentException("Academy requiere un video MP4 de hasta 150 MB.");
+            }
+            String url = String.valueOf(asset.get("secure_url"));
+            if (!url.startsWith("https://res.cloudinary.com/")) throw new IllegalArgumentException("No se pudo verificar la dirección del video.");
+            return new UploadResult(url, publicId);
+        } catch (IllegalArgumentException error) { throw error; }
+        catch (Exception error) { throw new IllegalStateException("No se pudo verificar el video en Cloudinary. Reintenta guardar la carga antes de volver a subirlo.", error); }
+    }
+
     public String videoThumbnailUrl(String secureVideoUrl) {
         if (secureVideoUrl == null || secureVideoUrl.isBlank()) return null;
         String transformed = secureVideoUrl.replace("/upload/", "/upload/so_0,c_fill,w_900,h_900,q_auto:good,f_jpg/");

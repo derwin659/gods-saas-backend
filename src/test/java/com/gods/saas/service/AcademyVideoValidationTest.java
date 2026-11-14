@@ -29,4 +29,16 @@ class AcademyVideoValidationTest {
  @Test void onlyMp4IsAcceptedForCrossPlatformPlayback() {
    assertThrows(IllegalArgumentException.class, () -> storage().uploadAcademyVideo("lesson",new MockMultipartFile("video","demo.webm","video/webm",new byte[]{0x1A,0x45,(byte)0xDF,(byte)0xA3})));
  }
+ @Test void uploadTicketIsBoundToLessonVersionPlatformAndExpiration() {
+   var storage=storage();
+   var ticket=storage.academyVideoTicket("lesson",2,"mobile");
+   String publicId=String.valueOf(ticket.params().get("public_id"));
+   long timestamp=((Number)ticket.params().get("timestamp")).longValue();
+   assertDoesNotThrow(() -> storage.verifyAcademyVideoTicket("lesson",2,"mobile",publicId,timestamp,ticket.signature()));
+   assertThrows(IllegalArgumentException.class,() -> storage.verifyAcademyVideoTicket("other",2,"mobile",publicId,timestamp,ticket.signature()));
+   assertThrows(IllegalArgumentException.class,() -> storage.verifyAcademyVideoTicket("lesson",3,"mobile",publicId,timestamp,ticket.signature()));
+   assertThrows(IllegalArgumentException.class,() -> storage.verifyAcademyVideoTicket("lesson",2,"web",publicId,timestamp,ticket.signature()));
+   assertThrows(IllegalArgumentException.class,() -> storage.verifyAcademyVideoTicket("lesson",2,"mobile",publicId,timestamp,"tampered"));
+   assertThrows(IllegalArgumentException.class,() -> storage.verifyAcademyVideoTicket("lesson",2,"mobile",publicId,timestamp-3601,ticket.signature()));
+ }
 }

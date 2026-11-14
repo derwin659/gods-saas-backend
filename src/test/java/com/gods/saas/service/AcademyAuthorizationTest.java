@@ -25,6 +25,8 @@ class AcademyAuthorizationTest {
        assertThrows(AccessDeniedException.class,() -> controller.create(null));
        assertThrows(AccessDeniedException.class,() -> controller.update("lesson",null));
        assertThrows(AccessDeniedException.class,() -> controller.upload("lesson",0,null));
+       assertThrows(AccessDeniedException.class,() -> controller.prepareVideo("lesson",null));
+       assertThrows(AccessDeniedException.class,() -> controller.completeVideo("lesson",null));
        assertThrows(AccessDeniedException.class,() -> controller.publish("lesson",new AcademyService.Revision(0)));
        assertThrows(AccessDeniedException.class,() -> controller.unpublish("lesson",new AcademyService.Revision(0)));
      }

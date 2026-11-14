@@ -111,4 +111,25 @@ class AcademyServiceTest {
    assertEquals(first.id(),catalog.getFirst().id());assertEquals(4,catalog.getLast().moduleId());
    assertEquals("https://example.com/legacy.mp4",catalog.getLast().videoUrl());
  }
+ @Test void directUploadIsDraftOnlyAndConfirmationCanBeRetried() {
+   var lesson=service.create(draft("Directo",0,List.of("OWNER"),null));
+   var live=service.publish(lesson.id(),lesson.version());
+   var request=new AcademyService.DirectVideo(live.version(),"mobile","academy/direct",123,"signed");
+   when(storage.confirmAcademyVideo("academy/direct")).thenReturn(new CloudinaryStorageService.UploadResult("https://res.cloudinary.com/demo/video/upload/direct.mp4","academy/direct"));
+   var completed=service.completeVideo(live.id(),request);
+   assertEquals("academy/direct",completed.draft().videos().get("mobile").publicId());
+   assertNull(service.catalog("OWNER","mobile").lessons().getFirst().videoUrl());
+   var repeated=service.completeVideo(live.id(),request);
+   assertEquals(completed.version(),repeated.version());
+   verify(storage,times(1)).confirmAcademyVideo("academy/direct");
+ }
+ @Test void staleOrInvalidDirectUploadCannotAttachAnAsset() {
+   var lesson=service.create(draft("Directo",0,List.of("OWNER"),null));
+   service.publish(lesson.id(),lesson.version());
+   assertThrows(ResponseStatusException.class,() -> service.prepareVideo(lesson.id(),lesson.version(),"mobile"));
+   assertThrows(ResponseStatusException.class,() -> service.completeVideo(lesson.id(),new AcademyService.DirectVideo(lesson.version(),"mobile","other",123,"bad")));
+   verify(storage,never()).confirmAcademyVideo(anyString());
+   doThrow(new IllegalArgumentException("Firma inválida")).when(storage).verifyAcademyVideoTicket(anyString(),anyLong(),anyString(),anyString(),anyLong(),anyString());
+   assertThrows(IllegalArgumentException.class,() -> service.completeVideo(lesson.id(),new AcademyService.DirectVideo(1,"mobile","other",123,"bad")));
+ }
 }
