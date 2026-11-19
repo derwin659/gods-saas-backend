@@ -79,6 +79,32 @@ class InternationalPhoneServiceTest {
         );
     }
 
+    @Test
+    void acceptsDigitel422InNationalAndInternationalFormats() {
+        for (String input : new String[]{"4221234567", "04221234567", "+58 422 123 4567", "00584221234567"}) {
+            var result = service.normalize(tenant(4L, "VE"), input);
+            assertEquals("+584221234567", result.e164());
+            assertEquals("VE", result.regionCode());
+            assertTrue(result.belongsToTenantRegion());
+            assertTrue(result.lookupDigits().contains("584221234567"));
+            assertTrue(result.lookupDigits().contains("4221234567"));
+            assertTrue(result.lookupDigits().contains("04221234567"));
+        }
+        var foreign = service.normalize(tenant(1L, "PE"), "+584221234567");
+        assertEquals("VE", foreign.regionCode());
+        assertFalse(foreign.belongsToTenantRegion());
+    }
+
+    @Test
+    void preservesExistingVenezuelanMobilePrefixesAndRejectsInvalidOnes() {
+        for (String prefix : new String[]{"412", "414", "416", "424", "426"}) {
+            assertEquals("+58" + prefix + "1234567", service.normalize(tenant(4L, "VE"), prefix + "1234567").e164());
+        }
+        for (String input : new String[]{"+58422123456", "+5842212345678", "+584231234567"}) {
+            assertThrows(ResponseStatusException.class, () -> service.normalize(tenant(4L, "VE"), input));
+        }
+    }
+
     private Tenant tenant(Long id, String country) {
         Tenant tenant = new Tenant();
         tenant.setId(id);
