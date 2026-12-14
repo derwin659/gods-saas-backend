@@ -70,6 +70,16 @@ runpod:
   serverless-ttl-millis: ${RUNPOD_SERVERLESS_TTL_MILLIS:900000}
 
 # application.yml
+manychat:
+  enabled: ${MANYCHAT_ENABLED:false}
+  api-key: ${MANYCHAT_API_KEY:}
+  api-base-url: ${MANYCHAT_API_BASE_URL:https://api.manychat.com}
+  whatsapp-opt-in-field: ${MANYCHAT_WHATSAPP_OPT_IN_FIELD:GODS_WHATSAPP_ONBOARDING_OPT_IN}
+  trial-start-tag: ${MANYCHAT_TRIAL_START_TAG:GODS_TRIAL_START}
+  trial-active-tag: ${MANYCHAT_TRIAL_ACTIVE_TAG:GODS_TRIAL_ACTIVE}
+  subscription-active-tag: ${MANYCHAT_SUBSCRIPTION_ACTIVE_TAG:GODS_SUBSCRIPTION_ACTIVE}
+  trial-stopped-tag: ${MANYCHAT_TRIAL_STOPPED_TAG:GODS_TRIAL_STOPPED}
+
 whatsapp:
   onboarding:
     enabled: ${WHATSAPP_ONBOARDING_ENABLED:false}

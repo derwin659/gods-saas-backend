@@ -13,6 +13,7 @@ import jakarta.persistence.EntityNotFoundException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
@@ -44,6 +45,7 @@ public class SuperAdminTenantServiceImpl implements SuperAdminTenantService {
     private final UserTenantRoleRepository userTenantRoleRepository;
     private final BranchRepository branchRepository;
     private final SubscriptionPlanPricingService pricingService;
+    private final ApplicationEventPublisher eventPublisher;
 
     @Override
     @Transactional(readOnly = true)
@@ -157,6 +159,7 @@ public class SuperAdminTenantServiceImpl implements SuperAdminTenantService {
         }
 
         subscriptionRepository.save(subscription);
+        eventPublisher.publishEvent(new ManychatLifecycleSyncRequestedEvent(tenant.getId()));
 
         TenantSettings settings = new TenantSettings();
         settings.setTenant(tenant);
@@ -340,6 +343,7 @@ public class SuperAdminTenantServiceImpl implements SuperAdminTenantService {
 
             subscriptionRepository.save(sub);
         }
+        eventPublisher.publishEvent(new ManychatLifecycleSyncRequestedEvent(tenantId));
     }
 
     private String generateTenantCode(String businessName) {
@@ -382,6 +386,7 @@ public class SuperAdminTenantServiceImpl implements SuperAdminTenantService {
             sub.setEstado(STATUS_SUSPENDED);
             subscriptionRepository.save(sub);
         }
+        eventPublisher.publishEvent(new ManychatLifecycleSyncRequestedEvent(tenantId));
     }
 
     @Override
@@ -406,6 +411,7 @@ public class SuperAdminTenantServiceImpl implements SuperAdminTenantService {
             ));
             subscriptionRepository.save(subscription);
         });
+        eventPublisher.publishEvent(new ManychatLifecycleSyncRequestedEvent(tenantId));
     }
 
     @Override
@@ -452,6 +458,7 @@ public class SuperAdminTenantServiceImpl implements SuperAdminTenantService {
         tenant.setEstadoSuscripcion(STATUS_ACTIVE);
         tenant.setFechaActualizacion(now);
         tenantRepository.save(tenant);
+        eventPublisher.publishEvent(new ManychatLifecycleSyncRequestedEvent(tenantId));
     }
 
     @Override

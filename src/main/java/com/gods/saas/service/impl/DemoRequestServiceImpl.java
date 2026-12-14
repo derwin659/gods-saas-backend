@@ -11,6 +11,7 @@ import com.gods.saas.service.impl.impl.DemoRequestService;
 import jakarta.persistence.EntityNotFoundException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -44,6 +45,7 @@ public class DemoRequestServiceImpl implements DemoRequestService {
     private final SubscriptionPlanPricingService pricingService;
     private final GoogleOAuthService googleOAuthService;
     private final JwtService jwtService;
+    private final ApplicationEventPublisher eventPublisher;
 
     @Override
     public DemoRequestResponse createPublicRequest(CreateDemoRequest request) {
@@ -351,6 +353,7 @@ public class DemoRequestServiceImpl implements DemoRequestService {
         subscription.setUpdatedAt(now);
 
         subscriptionRepository.save(subscription);
+        eventPublisher.publishEvent(new ManychatLifecycleSyncRequestedEvent(tenant.getId()));
     }
 
     private void createTenantSettings(Tenant tenant, LocalDateTime now) {

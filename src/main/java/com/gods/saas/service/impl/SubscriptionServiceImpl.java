@@ -18,6 +18,7 @@ import com.gods.saas.service.impl.impl.SubscriptionService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.core.env.Environment;
 import org.springframework.stereotype.Service;
+import org.springframework.context.ApplicationEventPublisher;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
@@ -46,6 +47,7 @@ public class SubscriptionServiceImpl implements SubscriptionService {
     private final AppStorePurchaseRepository appStorePurchaseRepository;
     private final AppStoreReceiptVerifier appStoreReceiptVerifier;
     private final Environment environment;
+    private final ApplicationEventPublisher eventPublisher;
 
     @Override
     public Subscription getCurrentSubscriptionOrThrow(Long tenantId) {
@@ -143,7 +145,33 @@ public class SubscriptionServiceImpl implements SubscriptionService {
                 .updatedAt(now)
                 .build();
 
-        return subscriptionRepository.save(subscription);
+        Subscription saved = subscriptionRepository.save(subscription);
+        eventPublisher.publishEvent(new ManychatLifecycleSyncRequestedEvent(tenantId));
+        return saved;
+    }
+
+    @Override
+    @jakarta.transaction.Transactional
+    public int expireTrials() {
+        int expiredCount = 0;
+
+        for (Subscription subscription : subscriptionRepository
+                .findByEstadoIgnoreCaseAndTrialTrue(STATUS_TRIAL)) {
+            if (!isExpired(subscription)) {
+                continue;
+            }
+
+            subscription.setEstado("EXPIRED");
+            subscription.setUpdatedAt(nowForTenant(subscription.getTenantId()));
+            subscription.setObservaciones("Trial de 7 dias vencido automaticamente");
+            subscriptionRepository.save(subscription);
+            eventPublisher.publishEvent(
+                    new ManychatLifecycleSyncRequestedEvent(subscription.getTenantId())
+            );
+            expiredCount++;
+        }
+
+        return expiredCount;
     }
 
     private String resolveCurrencyForTenant(Long tenantId, String fallback) {
@@ -187,7 +215,9 @@ public class SubscriptionServiceImpl implements SubscriptionService {
         sub.setUpdatedAt(now);
         sub.setObservaciones("Plan actualizado manualmente a " + normalizedPlan);
 
-        return subscriptionRepository.save(sub);
+        Subscription saved = subscriptionRepository.save(sub);
+        eventPublisher.publishEvent(new ManychatLifecycleSyncRequestedEvent(tenantId));
+        return saved;
     }
 
     @Override
@@ -323,6 +353,7 @@ public class SubscriptionServiceImpl implements SubscriptionService {
                 .updatedAt(now)
                 .build();
         appStorePurchaseRepository.save(purchase);
+        eventPublisher.publishEvent(new ManychatLifecycleSyncRequestedEvent(tenantId));
 
         return getCurrentSubscriptionResponse(tenantId);
     }
@@ -535,7 +566,9 @@ public class SubscriptionServiceImpl implements SubscriptionService {
         payment.setReviewedByUserId(reviewedByUserId);
 
         paymentRepository.save(payment);
-        return subscriptionRepository.save(sub);
+        Subscription saved = subscriptionRepository.save(sub);
+        eventPublisher.publishEvent(new ManychatLifecycleSyncRequestedEvent(payment.getTenantId()));
+        return saved;
     }
 
     @Override

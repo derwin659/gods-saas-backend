@@ -12,6 +12,7 @@ import com.gods.saas.exception.BusinessException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.core.env.Environment;
 import org.springframework.stereotype.Service;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.transaction.annotation.Transactional;
 
 import javax.crypto.Mac;
@@ -46,6 +47,7 @@ public class PaddleWebhookService {
     private final SuscriptionRepository subscriptionRepository;
     private final SubscriptionPaymentRepository paymentRepository;
     private final SubscriptionPlanPricingService pricingService;
+    private final ApplicationEventPublisher eventPublisher;
 
     @Transactional
     public void handleWebhook(String rawBody, String signatureHeader) {
@@ -142,6 +144,7 @@ public class PaddleWebhookService {
         subscription.setObservaciones("Suscripcion activada/renovada por Paddle: " + eventType);
         subscription.setUpdatedAt(now);
         subscriptionRepository.save(subscription);
+        eventPublisher.publishEvent(new ManychatLifecycleSyncRequestedEvent(subscription.getTenantId()));
 
         if ("TRANSACTION.COMPLETED".equals(eventType)) {
             recordPaddlePayment(subscription, data, requestedPlan, billingCycle, currency, now);
@@ -166,6 +169,7 @@ public class PaddleWebhookService {
 
         subscription.setUpdatedAt(LocalDateTime.now());
         subscriptionRepository.save(subscription);
+        eventPublisher.publishEvent(new ManychatLifecycleSyncRequestedEvent(subscription.getTenantId()));
     }
 
     private void markSubscription(JsonNode data, Long tenantId, String status, String note) {
@@ -177,6 +181,7 @@ public class PaddleWebhookService {
         subscription.setObservaciones(note);
         subscription.setUpdatedAt(LocalDateTime.now());
         subscriptionRepository.save(subscription);
+        eventPublisher.publishEvent(new ManychatLifecycleSyncRequestedEvent(subscription.getTenantId()));
     }
 
     private void recordPaddlePayment(

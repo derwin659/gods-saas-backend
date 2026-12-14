@@ -26,6 +26,8 @@ public interface SubscriptionService {
 
     Subscription createStarterTrial(Long tenantId);
 
+    int expireTrials();
+
     Subscription changePlan(Long tenantId, String plan);
 
     SubscriptionCurrentResponse getCurrentSubscriptionResponse(Long tenantId);

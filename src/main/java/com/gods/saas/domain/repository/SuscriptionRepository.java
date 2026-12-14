@@ -6,6 +6,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.stereotype.Repository;
 
 import java.util.Optional;
+import java.util.List;
 
 
 @Repository
@@ -18,5 +19,7 @@ public interface SuscriptionRepository extends JpaRepository<Subscription, Long>
 
     // Contadores para dashboard
     long countByEstado(String estado);
+
+    List<Subscription> findByEstadoIgnoreCaseAndTrialTrue(String estado);
 
 }

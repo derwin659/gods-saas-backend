@@ -13,6 +13,7 @@ import com.gods.saas.service.impl.impl.SuperAdminPaymentService;
 import jakarta.persistence.EntityNotFoundException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
@@ -32,6 +33,7 @@ public class SuperAdminPaymentServiceImpl implements SuperAdminPaymentService {
     private final SubscriptionRepository subscriptionRepository;
     private final TenantRepository tenantRepository;
     private final SubscriptionPlanPricingService pricingService;
+    private final ApplicationEventPublisher eventPublisher;
 
     @Override
     @Transactional(readOnly = true)
@@ -108,6 +110,7 @@ public class SuperAdminPaymentServiceImpl implements SuperAdminPaymentService {
         subscription.setCurrency(pricingService.resolveTenantCurrency(tenant.getId(), tenant, subscription.getCurrency()));
         applyPlanLimits(subscription, requestedPlan);
         subscriptionRepository.save(subscription);
+        eventPublisher.publishEvent(new ManychatLifecycleSyncRequestedEvent(tenant.getId()));
 
         tenant.setActive(true);
         tenant.setFechaActualizacion(now);
