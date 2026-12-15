@@ -398,13 +398,6 @@ public class SubscriptionServiceImpl implements SubscriptionService {
         // Si Paddle no tiene configurado el priceId correcto para el entorno,
         // se controlara abajo con PADDLE_NOT_CONFIGURED.
 
-        if (!"MONTHLY".equalsIgnoreCase(billingCycle)) {
-            throw new BusinessException(
-                    "PADDLE_BILLING_CYCLE_NOT_CONFIGURED",
-                    "Por ahora el pago automatico internacional esta disponible solo en ciclo mensual."
-            );
-        }
-
         String priceId = resolvePaddlePriceId(requestedPlan, billingCycle, currency);
         if (priceId.isBlank()) {
             throw new BusinessException(
@@ -428,49 +421,48 @@ public class SubscriptionServiceImpl implements SubscriptionService {
 
     private String resolvePaddlePriceId(String plan, String billingCycle, String currency) {
         String planKey = normalizePlan(plan).toLowerCase(Locale.ROOT).replace("_", "");
-        String cycleKey = normalizeBillingCycle(billingCycle).toLowerCase(Locale.ROOT);
         String currencyKey = normalizeText(currency).toLowerCase(Locale.ROOT);
-
-        // Primero buscamos por moneda para evitar que Peru/PEN use por error el priceId USD.
-        // Railway variables esperadas:
-        // BILLING_PADDLE_PRICE_STARTER_MONTHLY_PEN
-        // BILLING_PADDLE_PRICE_PRO_MONTHLY_PEN
-        // BILLING_PADDLE_PRICE_GODSAI_MONTHLY_PEN
-        String specificCurrencyKey = "billing.paddle.price." + planKey + "." + cycleKey + "." + currencyKey;
-        String currencySpecific = readProperty(specificCurrencyKey);
-        if (!currencySpecific.isBlank()) return currencySpecific;
-
-        // Compatibilidad con tus variables actuales en Railway:
-        // BILLING_PADDLE_PRICE_STARTER_MONTHLY_PERU
-        // BILLING_PADDLE_PRICE_PRO_MONTHLY_PERU
-        // BILLING_PADDLE_PRICE_GODSAI_MONTHLY_PERU
-        if ("pen".equals(currencyKey)) {
-            String peruKey = "billing.paddle.price." + planKey + "." + cycleKey + ".peru";
-            String peruSpecific = readProperty(peruKey);
-            if (!peruSpecific.isBlank()) return peruSpecific;
-        }
-
-        // Seguridad: si la moneda es PEN, NO hacemos fallback a las variables antiguas sin moneda,
-        // porque esas variables apuntan a USD y Paddle lo convierte a soles.
-        if ("pen".equals(currencyKey)) {
-            return "";
-        }
-
-        // Compatibilidad para internacional/USD con tus variables antiguas.
-        String specificKey = "billing.paddle.price." + planKey + "." + cycleKey;
-        String specific = readProperty(specificKey);
-        if (!specific.isBlank()) return specific;
-
-        String planKeyOnly = "billing.paddle.price." + planKey;
-        String planPrice = readProperty(planKeyOnly);
-        if (!planPrice.isBlank()) return planPrice;
-
-        return switch (planKey + "." + cycleKey + "." + currencyKey) {
-            case "starter.monthly.usd" -> "pri_01ksge6ezebjjhq4gt887fnqt1";
-            case "pro.monthly.usd" -> "pri_01ksgeahph8s0j59vm4ba2g1t2";
-            case "godsai.monthly.usd" -> "pri_01ksgdxcatyps3scp8eqpnhv7n";
-            default -> "";
+        List<String> cycleKeys = switch (normalizeBillingCycle(billingCycle)) {
+            case "SEMIANNUAL" -> List.of("6m", "semiannual");
+            case "ANNUAL" -> List.of("12m", "annual", "yearly");
+            default -> List.of("monthly");
         };
+
+        // Railway uses 6M and 12M suffixes for the prepaid Paddle prices.
+        for (String cycleKey : cycleKeys) {
+            String currencySpecificKey = "billing.paddle.price." + planKey + "." + cycleKey + "." + currencyKey;
+            String currencySpecific = readProperty(currencySpecificKey);
+            if (!currencySpecific.isBlank()) return currencySpecific;
+
+            if ("pen".equals(currencyKey)) {
+                String peruKey = "billing.paddle.price." + planKey + "." + cycleKey + ".peru";
+                String peruSpecific = readProperty(peruKey);
+                if (!peruSpecific.isBlank()) return peruSpecific;
+            }
+        }
+
+        // Never fall back from PEN to a USD price, or from a prepaid cycle to monthly.
+        if ("pen".equals(currencyKey)) return "";
+
+        for (String cycleKey : cycleKeys) {
+            String specificKey = "billing.paddle.price." + planKey + "." + cycleKey;
+            String specific = readProperty(specificKey);
+            if (!specific.isBlank()) return specific;
+        }
+
+        if (cycleKeys.size() == 1 && "monthly".equals(cycleKeys.get(0))) {
+            String planPrice = readProperty("billing.paddle.price." + planKey);
+            if (!planPrice.isBlank()) return planPrice;
+
+            return switch (planKey + ".monthly." + currencyKey) {
+                case "starter.monthly.usd" -> "pri_01ksge6ezebjjhq4gt887fnqt1";
+                case "pro.monthly.usd" -> "pri_01ksgeahph8s0j59vm4ba2g1t2";
+                case "godsai.monthly.usd" -> "pri_01ksgdxcatyps3scp8eqpnhv7n";
+                default -> "";
+            };
+        }
+
+        return "";
     }
 
     private String readProperty(String propertyKey) {

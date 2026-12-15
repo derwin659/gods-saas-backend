@@ -105,8 +105,8 @@ public class SubscriptionPlanPricingService {
             default -> BigDecimal.ONE;
         };
         BigDecimal discount = switch (cleanUpper(billingCycle)) {
-            case "SEMIANNUAL" -> BigDecimal.valueOf(0.90);
-            case "ANNUAL", "YEARLY" -> BigDecimal.valueOf(0.80);
+            case "SEMIANNUAL" -> BigDecimal.valueOf(0.80);
+            case "ANNUAL", "YEARLY" -> BigDecimal.valueOf(0.70);
             default -> BigDecimal.ONE;
         };
         return monthly.multiply(months).multiply(discount).setScale(2, java.math.RoundingMode.HALF_UP).doubleValue();
