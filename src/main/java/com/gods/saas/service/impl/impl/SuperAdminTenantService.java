@@ -15,7 +15,7 @@ public interface SuperAdminTenantService {
     SuperAdminTenantResponse findById(Long tenantId);
     SuperAdminTenantResponse create(SuperAdminCreateTenantRequest request);
     SuperAdminTenantResponse update(Long tenantId, SuperAdminUpdateTenantRequest request);
-    void activate(Long tenantId);
+    void activate(Long tenantId, String billingCycle);
     void suspend(Long tenantId);
     void deleteTenant(Long tenantId);
     void changePlan(Long tenantId, ChangePlancRequest request);

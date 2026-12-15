@@ -313,12 +313,11 @@ public class SuperAdminTenantServiceImpl implements SuperAdminTenantService {
     }
 
     @Override
-    public void activate(Long tenantId) {
+    public void activate(Long tenantId, String requestedBillingCycle) {
         Tenant tenant = tenantRepository.findById(tenantId)
                 .orElseThrow(() -> new EntityNotFoundException("Tenant no encontrado: " + tenantId));
 
         LocalDateTime now = nowLima();
-
         tenant.setActive(true);
         tenant.setEstadoSuscripcion(STATUS_ACTIVE);
         tenant.setFechaActualizacion(now);
@@ -327,25 +326,31 @@ public class SuperAdminTenantServiceImpl implements SuperAdminTenantService {
         Optional<Subscription> subOpt = findSubscription(tenantId);
         if (subOpt.isPresent()) {
             Subscription sub = subOpt.get();
-
-            if (STATUS_SUSPENDED.equalsIgnoreCase(sub.getEstado()) ||
-                    STATUS_EXPIRED.equalsIgnoreCase(sub.getEstado()) ||
-                    STATUS_CANCELLED.equalsIgnoreCase(sub.getEstado())) {
-                sub.setEstado(STATUS_ACTIVE);
-                sub.setTrial(false);
+            String currentStatus = safeUpper(sub.getEstado(), "");
+            String billingCycle = safeUpper(requestedBillingCycle, safeUpper(sub.getBillingCycle(), "MONTHLY"));
+            if ("ANNUAL".equals(billingCycle)) billingCycle = "YEARLY";
+            if (!List.of("MONTHLY", "SEMIANNUAL", "YEARLY").contains(billingCycle)) {
+                throw new IllegalArgumentException("Ciclo de activación no válido: " + billingCycle);
             }
 
-            if (sub.getFechaFin() == null || sub.getFechaFin().isBefore(now)) {
+            boolean restarting = !STATUS_ACTIVE.equals(currentStatus)
+                    || sub.getFechaFin() == null
+                    || sub.getFechaFin().isBefore(now);
+
+            sub.setBillingCycle(billingCycle);
+            sub.setEstado(STATUS_ACTIVE);
+            sub.setTrial(false);
+            if (restarting) {
                 sub.setFechaInicio(now);
-                sub.setFechaRenovacion(calculateEndDate(now, sub.getBillingCycle(), 0));
-                sub.setFechaFin(calculateEndDate(now, sub.getBillingCycle(), 0));
+                LocalDateTime end = calculateEndDate(now, billingCycle, 0);
+                sub.setFechaRenovacion(end);
+                sub.setFechaFin(end);
             }
 
             subscriptionRepository.save(sub);
         }
         eventPublisher.publishEvent(new ManychatLifecycleSyncRequestedEvent(tenantId));
     }
-
     private String generateTenantCode(String businessName) {
         String base = businessName
                 .toUpperCase()

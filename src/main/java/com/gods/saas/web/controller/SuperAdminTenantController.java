@@ -42,8 +42,9 @@ public class SuperAdminTenantController {
     }
 
     @PutMapping("/{tenantId}/activate")
-    public ResponseEntity<Void> activate(@PathVariable Long tenantId) {
-        service.activate(tenantId);
+    public ResponseEntity<Void> activate(@PathVariable Long tenantId,
+                                         @RequestParam(required = false) String billingCycle) {
+        service.activate(tenantId, billingCycle);
         return ResponseEntity.ok().build();
     }
 
