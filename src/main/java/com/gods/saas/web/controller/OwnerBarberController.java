@@ -3,6 +3,7 @@ package com.gods.saas.web.controller;
 import com.gods.saas.security.BranchAccessGuard;
 
 import com.gods.saas.domain.dto.request.BarberCreateRequest;
+import com.gods.saas.domain.dto.request.BarberRestoreRequest;
 import com.gods.saas.domain.dto.request.BarberStatusRequest;
 import com.gods.saas.domain.dto.request.BarberUpdateRequest;
 import com.gods.saas.domain.dto.request.DeleteBarberRequest;
@@ -97,6 +98,19 @@ public class OwnerBarberController {
         checkConfigBarbers(session);
 
         return ownerBarberService.updateStatus(session.tenantId(), barberId, requestBody);
+    }
+
+    @PostMapping("/{barberId}/restore")
+    public BarberResponse restoreBarber(
+            @PathVariable Long barberId,
+            @Valid @RequestBody BarberRestoreRequest requestBody,
+            HttpServletRequest request
+    ) {
+        SessionData session = extractSession(request);
+        checkConfigBarbers(session);
+        return ownerBarberService.restoreBarber(
+                session.tenantId(), session.userId(), session.role(), barberId, requestBody
+        );
     }
 
     @GetMapping("/{barberId}/deletion-preview")

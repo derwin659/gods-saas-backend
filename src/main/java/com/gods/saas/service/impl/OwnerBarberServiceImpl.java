@@ -1,6 +1,7 @@
 package com.gods.saas.service.impl;
 
 import com.gods.saas.domain.dto.request.BarberCreateRequest;
+import com.gods.saas.domain.dto.request.BarberRestoreRequest;
 import com.gods.saas.domain.dto.request.BarberStatusRequest;
 import com.gods.saas.domain.dto.request.BarberUpdateRequest;
 import com.gods.saas.domain.dto.response.BarberResponse;
@@ -323,6 +324,44 @@ public class OwnerBarberServiceImpl implements OwnerBarberService {
         barber.setFechaActualizacion(LocalDateTime.now());
 
         return toResponse(appUserRepository.save(barber), tenantId);
+    }
+
+    @Override
+    @Transactional
+    public BarberResponse restoreBarber(Long tenantId, Long actorUserId, String actorRole, Long barberId, BarberRestoreRequest request) {
+        AppUser barber = appUserRepository.findByIdAndTenant_Id(barberId, tenantId)
+                .orElseThrow(() -> new EntityNotFoundException("El profesional no existe."));
+        if (!"BARBER".equalsIgnoreCase(barber.getRol())) {
+            throw new BusinessException("El usuario indicado no es un profesional.");
+        }
+        if (barber.getRetiredAt() == null) {
+            throw new BusinessException("Este profesional no esta retirado.");
+        }
+
+        subscriptionService.validateBarberLimit(tenantId);
+        List<Branch> assignedBranches = resolveAssignedBranches(tenantId, null, request.getBranchIds(), false);
+        if (assignedBranches.stream().anyMatch(branch -> !Boolean.TRUE.equals(branch.getActivo()))) {
+            throw new BusinessException("Solo puedes asignar sedes activas.");
+        }
+
+        Map<String, Object> before = Map.of(
+                "retiredAt", String.valueOf(barber.getRetiredAt()),
+                "retirementReason", String.valueOf(barber.getRetirementReason())
+        );
+        barber.setBranch(assignedBranches.get(0));
+        barber.setActivo(true);
+        barber.setRetiredAt(null);
+        barber.setRetiredByUserId(null);
+        barber.setRetirementReason(null);
+        barber.setFechaActualizacion(LocalDateTime.now());
+        AppUser restored = appUserRepository.save(barber);
+        replaceBarberBranchRoles(restored, barber.getTenant(), assignedBranches);
+        generalAuditService.record(
+                tenantId, assignedBranches.get(0).getId(), actorUserId, actorRole,
+                "BARBER", barberId, "RESTORE", "Reincorporado como personal",
+                before, Map.of("active", true, "branchIds", assignedBranches.stream().map(Branch::getId).toList())
+        );
+        return toResponse(restored, tenantId);
     }
 
     private BarberResponse toResponse(AppUser user, Long tenantId) {
